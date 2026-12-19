@@ -1,0 +1,1676 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘 하루 기록장 — 오늘 하루 한 줄</title>
+  <meta name="description" content="오늘의 기분과 하루를 한 줄로 차분하게 남기는 브라우저 자동 저장 기록장" />
+  <meta property="og:title" content="오늘 하루 기록장" />
+  <meta property="og:description" content="오늘의 기분과 하루를 한 줄로 차분하게 남기는 브라우저 자동 저장 기록장" />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Canvas & luminous surfaces */
+      --bg-base: #f5f7fb;
+      --surface-card: rgba(255, 255, 255, 0.86);
+      --surface-card-solid: #ffffff;
+      --surface-subtle: #eff3fa;
+      --surface-input: #f8faff;
+      --border-hairline: rgba(98, 118, 156, 0.16);
+      --border-strong: rgba(98, 118, 156, 0.28);
+
+      /* Ink hierarchy */
+      --ink-primary: #1e293b;
+      --ink-secondary: #4a5970;
+      --ink-muted: #64748b;
+
+      /* Calm luminous accent */
+      --accent: #4254b5;
+      --accent-hover: #35459e;
+      --accent-soft: rgba(66, 84, 181, 0.1);
+      --focus-ring: rgba(66, 84, 181, 0.28);
+
+      /* Error / notice */
+      --notice-bg: #fdf2f4;
+      --notice-border: rgba(180, 62, 86, 0.22);
+      --notice-ink: #9f2c47;
+
+      /* Mood mineral hues */
+      --mood-good-ink: #a85b18;
+      --mood-good-bg: #fdf4e8;
+      --mood-good-border: rgba(196, 122, 48, 0.34);
+
+      --mood-proud-ink: #235ea3;
+      --mood-proud-bg: #edf4fd;
+      --mood-proud-border: rgba(66, 128, 200, 0.34);
+
+      --mood-calm-ink: #1d6f61;
+      --mood-calm-bg: #e9f6f2;
+      --mood-calm-border: rgba(54, 146, 128, 0.34);
+
+      --mood-regret-ink: #57489e;
+      --mood-regret-bg: #f1eefb;
+      --mood-regret-border: rgba(112, 95, 186, 0.32);
+
+      --mood-tired-ink: #934561;
+      --mood-tired-bg: #faeff3;
+      --mood-tired-border: rgba(176, 94, 124, 0.32);
+
+      /* Typography */
+      --font-serif: "Gowun Batang", "Batang", "AppleMyungjo", Georgia, serif;
+      --font-sans: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+
+      /* Radii & elevation */
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --shadow-card: 0 12px 32px -20px rgba(38, 56, 92, 0.22);
+      --shadow-toast: 0 18px 40px -16px rgba(24, 35, 58, 0.38);
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--ink-primary);
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(62rem 40rem at 8% -6%, rgba(208, 229, 250, 0.72), transparent 62%),
+        radial-gradient(52rem 36rem at 92% 4%, rgba(226, 217, 248, 0.65), transparent 60%),
+        radial-gradient(48rem 34rem at 52% 96%, rgba(212, 240, 234, 0.56), transparent 62%);
+      background-attachment: fixed;
+    }
+
+    button,
+    input,
+    textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Layout shell */
+    .page-shell {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 18px 72px;
+    }
+
+    /* Top header — clean single-row bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 8px 2px 20px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      color: var(--accent);
+    }
+
+    .today-caption {
+      font-size: 13px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Hero intro */
+    .hero {
+      padding: 36px 2px 28px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      color: var(--ink-primary);
+      text-wrap: balance;
+    }
+
+    .hero-desc {
+      margin: 10px 0 0;
+      max-width: 56ch;
+      font-size: 15px;
+      color: var(--ink-secondary);
+      line-height: 1.65;
+    }
+
+    /* Main responsive workspace grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (min-width: 960px) {
+      .page-shell {
+        padding: 24px 32px 88px;
+      }
+
+      .hero {
+        padding: 40px 2px 32px;
+      }
+
+      .workspace {
+        grid-template-columns: minmax(360px, 416px) minmax(0, 1fr);
+        gap: 36px;
+      }
+
+      .composer-column {
+        position: sticky;
+        top: 24px;
+      }
+    }
+
+    /* Card surface */
+    .composer-card {
+      background: var(--surface-card);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    @media (max-width: 480px) {
+      .composer-card {
+        padding: 20px 16px;
+      }
+    }
+
+    .form-section + .form-section {
+      margin-top: 20px;
+    }
+
+    .field-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .field-label {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .field-hint {
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Mood selector buttons */
+    .mood-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .mood-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--ink-secondary);
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .mood-btn:hover {
+      background: #ffffff;
+      border-color: var(--border-strong);
+      color: var(--ink-primary);
+    }
+
+    .mood-btn:active {
+      transform: scale(0.98);
+    }
+
+    .mood-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .mood-btn[data-mood="good"][aria-pressed="true"] {
+      background: var(--mood-good-bg);
+      border-color: var(--mood-good-border);
+      color: var(--mood-good-ink);
+      font-weight: 600;
+    }
+
+    .mood-btn[data-mood="proud"][aria-pressed="true"] {
+      background: var(--mood-proud-bg);
+      border-color: var(--mood-proud-border);
+      color: var(--mood-proud-ink);
+      font-weight: 600;
+    }
+
+    .mood-btn[data-mood="calm"][aria-pressed="true"] {
+      background: var(--mood-calm-bg);
+      border-color: var(--mood-calm-border);
+      color: var(--mood-calm-ink);
+      font-weight: 600;
+    }
+
+    .mood-btn[data-mood="regret"][aria-pressed="true"] {
+      background: var(--mood-regret-bg);
+      border-color: var(--mood-regret-border);
+      color: var(--mood-regret-ink);
+      font-weight: 600;
+    }
+
+    .mood-btn[data-mood="tired"][aria-pressed="true"] {
+      background: var(--mood-tired-bg);
+      border-color: var(--mood-tired-border);
+      color: var(--mood-tired-ink);
+      font-weight: 600;
+    }
+
+    /* Two-column meta inputs */
+    .meta-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 440px) {
+      .meta-row {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .text-input,
+    .text-area {
+      width: 100%;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      background: var(--surface-input);
+      color: var(--ink-primary);
+      padding: 10px 12px;
+      font-size: 14.5px;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+    }
+
+    .text-input {
+      min-height: 44px;
+    }
+
+    .text-input[type="date"] {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .text-area {
+      min-height: 108px;
+      resize: vertical;
+      line-height: 1.65;
+    }
+
+    .text-input::placeholder,
+    .text-area::placeholder {
+      color: #8b98ae;
+    }
+
+    .text-input:hover,
+    .text-area:hover {
+      border-color: var(--border-strong);
+      background: #ffffff;
+    }
+
+    .text-input:focus,
+    .text-area:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: #ffffff;
+      box-shadow: 0 0 0 3px var(--focus-ring);
+    }
+
+    .has-error {
+      border-color: rgba(180, 62, 86, 0.55) !important;
+      background: #fff9fa !important;
+    }
+
+    /* Inline validation alert */
+    .form-notice {
+      display: none;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 16px;
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--notice-bg);
+      border: 1px solid var(--notice-border);
+      color: var(--notice-ink);
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .form-notice.is-visible {
+      display: flex;
+      animation: fadeSlideIn 180ms var(--ease-out);
+    }
+
+    .form-notice svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    /* Primary CTA button */
+    .submit-btn {
+      margin-top: 18px;
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 24px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+    }
+
+    .submit-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .submit-btn:active {
+      transform: scale(0.99);
+    }
+
+    .shortcut-note {
+      margin: 10px 0 0;
+      text-align: center;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Feed column */
+    .feed-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .feed-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .feed-summary {
+      font-size: 13px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Filter control bar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 16px 0 20px;
+    }
+
+    .filter-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 6px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.56);
+      color: var(--ink-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+
+    .filter-btn:hover {
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ink-primary);
+    }
+
+    .filter-btn[aria-pressed="true"] {
+      background: var(--ink-primary);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .filter-count {
+      font-size: 12px;
+      opacity: 0.72;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 640px) {
+      .filter-bar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 14px;
+        margin-bottom: 6px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .filter-bar::-webkit-scrollbar {
+        display: none;
+      }
+
+      .filter-btn {
+        min-height: 44px;
+        flex-shrink: 0;
+      }
+    }
+
+    /* Entry card list */
+    .entries-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .entry-card {
+      background: var(--surface-card);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 20px 22px;
+      box-shadow: 0 8px 24px -20px rgba(38, 56, 92, 0.2);
+      transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out), border-color 180ms var(--ease-out);
+      animation: fadeSlideIn 220ms var(--ease-out);
+    }
+
+    .entry-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .entry-card.is-leaving {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+
+    .entry-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Zero-pill unboxed metadata line */
+    .entry-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 0;
+    }
+
+    .entry-date {
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+
+    .meta-sep {
+      color: #b4bfcf;
+      user-select: none;
+    }
+
+    .entry-mood {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+    }
+
+    .entry-mood svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .entry-mood[data-mood="good"] { color: var(--mood-good-ink); }
+    .entry-mood[data-mood="proud"] { color: var(--mood-proud-ink); }
+    .entry-mood[data-mood="calm"] { color: var(--mood-calm-ink); }
+    .entry-mood[data-mood="regret"] { color: var(--mood-regret-ink); }
+    .entry-mood[data-mood="tired"] { color: var(--mood-tired-ink); }
+
+    .delete-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 36px;
+      min-width: 36px;
+      padding: 6px 10px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+
+    .delete-btn:hover {
+      background: var(--notice-bg);
+      color: var(--notice-ink);
+    }
+
+    .delete-btn svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    @media (max-width: 640px) {
+      .entry-card {
+        padding: 18px 16px;
+      }
+
+      .delete-btn {
+        min-height: 44px;
+        min-width: 44px;
+      }
+    }
+
+    .entry-content {
+      margin: 14px 0 0;
+      font-family: var(--font-serif);
+      font-size: 17px;
+      line-height: 1.75;
+      color: var(--ink-primary);
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    .entry-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(98, 118, 156, 0.11);
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .entry-author {
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+
+    /* Empty state */
+    .empty-state {
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 48px 24px;
+      text-align: center;
+    }
+
+    .empty-illustration {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 14px;
+      color: #8296c2;
+    }
+
+    .empty-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .empty-desc {
+      margin: 8px auto 0;
+      max-width: 34ch;
+      font-size: 14px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+
+    /* Quiet footer */
+    .page-footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    /* Undo toast */
+    .toast-region {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      z-index: 50;
+      width: calc(100% - 32px);
+      max-width: 440px;
+      pointer-events: none;
+    }
+
+    .toast {
+      position: relative;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px 14px 18px;
+      border-radius: var(--radius-md);
+      background: #1e293b;
+      color: #f8fafc;
+      box-shadow: var(--shadow-toast);
+      overflow: hidden;
+      pointer-events: auto;
+    }
+
+    .toast.is-visible {
+      display: flex;
+      animation: toastIn 220ms var(--ease-out);
+    }
+
+    .toast-message {
+      font-size: 14px;
+      line-height: 1.4;
+      color: #f1f5f9;
+    }
+
+    .toast-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .toast-undo-btn {
+      min-height: 36px;
+      padding: 6px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out);
+    }
+
+    .toast-undo-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .toast-close-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: rgba(241, 245, 249, 0.72);
+      cursor: pointer;
+      transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+    }
+
+    .toast-close-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .toast-progress {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+      background: rgba(165, 180, 252, 0.85);
+      transform-origin: left center;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="top-bar">
+      <a class="brand-link" href="#top" id="top">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          <path d="M19 3v4" />
+          <path d="M17 5h4" />
+        </svg>
+        <span>오늘 하루 기록장</span>
+      </a>
+      <span class="today-caption" id="header-today"></span>
+    </header>
+
+    <section class="hero" aria-labelledby="hero-title">
+      <h1 class="hero-title" id="hero-title">오늘 하루 한 줄</h1>
+      <p class="hero-desc">지나가는 오늘의 마음과 작은 장면을 한 줄로 남겨 보세요. 별도 로그인 없이 이 브라우저에 조용히 저장됩니다.</p>
+    </section>
+
+    <main class="workspace">
+      <section class="composer-column" aria-label="기록 작성">
+        <form class="composer-card" id="entry-form" novalidate>
+          <div class="form-section">
+            <div class="field-header">
+              <span class="field-label" id="mood-label">오늘의 기분</span>
+              <span class="field-hint">필수 선택</span>
+            </div>
+            <div class="mood-grid" id="mood-group" role="group" aria-labelledby="mood-label"></div>
+          </div>
+
+          <div class="form-section meta-row">
+            <div>
+              <div class="field-header">
+                <label class="field-label" for="entry-date">날짜</label>
+              </div>
+              <input class="text-input" type="date" id="entry-date" name="date" required />
+            </div>
+
+            <div>
+              <div class="field-header">
+                <label class="field-label" for="entry-author">작성자</label>
+                <span class="field-hint">선택</span>
+              </div>
+              <input
+                class="text-input"
+                type="text"
+                id="entry-author"
+                name="author"
+                maxlength="24"
+                placeholder="예: 민지"
+                autocomplete="nickname"
+              />
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="field-header">
+              <label class="field-label" for="entry-content">오늘 하루 한 줄</label>
+              <span class="field-hint" id="char-count">0 / 240</span>
+            </div>
+            <textarea
+              class="text-area"
+              id="entry-content"
+              name="content"
+              maxlength="240"
+              placeholder="오늘 가장 기억에 남는 순간이나 마음을 짧게 적어 보세요."
+              required
+            ></textarea>
+          </div>
+
+          <div class="form-notice" id="form-notice" role="alert" aria-live="polite">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <line x1="12" y1="8" x2="12" y2="12.5" />
+              <circle cx="12" cy="16" r="0.6" fill="currentColor" />
+            </svg>
+            <span id="form-notice-text"></span>
+          </div>
+
+          <button class="submit-btn" type="submit">기록하기</button>
+          <p class="shortcut-note">Ctrl + Enter (Mac: ⌘ + Enter) 로도 바로 기록할 수 있어요.</p>
+        </form>
+      </section>
+
+      <section class="feed-column" aria-label="기록 목록">
+        <div class="feed-header">
+          <h2 class="feed-title">모아 둔 기록</h2>
+          <span class="feed-summary" id="feed-summary">총 0개의 기록</span>
+        </div>
+
+        <div class="filter-bar" id="filter-bar" role="group" aria-label="기분별 필터"></div>
+
+        <ul class="entries-list" id="entries-list" aria-live="polite"></ul>
+
+        <div class="empty-state" id="empty-state" hidden>
+          <svg class="empty-illustration" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="12" y="10" width="40" height="44" rx="5" />
+            <line x1="20" y1="22" x2="44" y2="22" />
+            <line x1="20" y1="31" x2="40" y2="31" />
+            <line x1="20" y1="40" x2="34" y2="40" />
+            <circle cx="44" cy="41" r="4" />
+          </svg>
+          <p class="empty-title" id="empty-title">아직 남겨진 기록이 없어요</p>
+          <p class="empty-desc" id="empty-desc">왼쪽에서 오늘의 기분을 고르고 첫 번째 한 줄을 적어 보세요.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <span>오늘 하루 기록장</span>
+      <span>모든 기록은 현재 브라우저에 자동 저장됩니다.</span>
+    </footer>
+  </div>
+
+  <div class="toast-region" aria-live="polite" aria-atomic="true">
+    <div class="toast" id="undo-toast" role="status">
+      <span class="toast-message" id="toast-message">기록을 삭제했어요.</span>
+      <div class="toast-actions">
+        <button class="toast-undo-btn" type="button" id="undo-btn">되돌리기</button>
+        <button class="toast-close-btn" type="button" id="toast-close-btn" aria-label="알림 닫기">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="toast-progress" id="toast-progress"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var STORAGE_KEY = "today-one-line-journal-v1";
+      var UNDO_DURATION_MS = 6000;
+      var MAX_CONTENT_LENGTH = 240;
+
+      var WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+      var MOODS = [
+        {
+          id: "good",
+          label: "좋았어요",
+          icon: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/>'
+        },
+        {
+          id: "proud",
+          label: "뿌듯했어요",
+          icon: '<path d="M12 3.2l2.45 5.1 5.6.75-4.1 3.92 1.02 5.58L12 15.88l-4.97 2.67 1.02-5.58-4.1-3.92 5.6-.75L12 3.2z"/>'
+        },
+        {
+          id: "calm",
+          label: "평온했어요",
+          icon: '<path d="M3.5 13c2.4-2.2 4.8-2.2 7.2 0s4.8 2.2 7.2 0c.9-.8 1.8-1.4 2.6-1.6"/><path d="M3.5 18c2.4-2.2 4.8-2.2 7.2 0s4.8 2.2 7.2 0"/><circle cx="12" cy="7" r="2.6"/>'
+        },
+        {
+          id: "regret",
+          label: "아쉬웠어요",
+          icon: '<path d="M18.2 15.2A7.2 7.2 0 1 1 8.8 5.8a5.6 5.6 0 0 0 9.4 9.4Z"/>'
+        },
+        {
+          id: "tired",
+          label: "조금 지쳤어요",
+          icon: '<path d="M7.2 17.5h9.6a3.8 3.8 0 0 0 .5-7.57A5.2 5.2 0 0 0 7.1 8.6a4.1 4.1 0 0 0 .1 8.9Z"/>'
+        }
+      ];
+
+      var MOOD_BY_ID = {};
+      for (var m = 0; m < MOODS.length; m++) {
+        MOOD_BY_ID[MOODS[m].id] = MOODS[m];
+      }
+
+      /* State */
+      var entries = [];
+      var selectedMood = "";
+      var activeFilter = "all";
+      var lastDeleted = null;
+      var undoTimer = null;
+      var toastProgressAnim = null;
+      var undoRemainingMs = 0;
+      var undoStartedAt = 0;
+      var isToastPaused = false;
+      var storageAvailable = true;
+
+      /* Elements */
+      var headerTodayEl = document.getElementById("header-today");
+      var formEl = document.getElementById("entry-form");
+      var moodGroupEl = document.getElementById("mood-group");
+      var dateInputEl = document.getElementById("entry-date");
+      var authorInputEl = document.getElementById("entry-author");
+      var contentInputEl = document.getElementById("entry-content");
+      var charCountEl = document.getElementById("char-count");
+      var noticeEl = document.getElementById("form-notice");
+      var noticeTextEl = document.getElementById("form-notice-text");
+      var filterBarEl = document.getElementById("filter-bar");
+      var feedSummaryEl = document.getElementById("feed-summary");
+      var entriesListEl = document.getElementById("entries-list");
+      var emptyStateEl = document.getElementById("empty-state");
+      var emptyTitleEl = document.getElementById("empty-title");
+      var emptyDescEl = document.getElementById("empty-desc");
+      var undoToastEl = document.getElementById("undo-toast");
+      var toastMessageEl = document.getElementById("toast-message");
+      var undoBtnEl = document.getElementById("undo-btn");
+      var toastCloseBtnEl = document.getElementById("toast-close-btn");
+      var toastProgressEl = document.getElementById("toast-progress");
+
+      /* Utilities */
+      function pad2(n) {
+        return String(n).padStart(2, "0");
+      }
+
+      function getTodayLocalDate() {
+        var now = new Date();
+        return now.getFullYear() + "-" + pad2(now.getMonth() + 1) + "-" + pad2(now.getDate());
+      }
+
+      function formatSavedTime(dateObj) {
+        return (
+          dateObj.getFullYear() +
+          "-" +
+          pad2(dateObj.getMonth() + 1) +
+          "-" +
+          pad2(dateObj.getDate()) +
+          " " +
+          pad2(dateObj.getHours()) +
+          ":" +
+          pad2(dateObj.getMinutes())
+        );
+      }
+
+      function formatDisplayDate(isoDate) {
+        var parts = String(isoDate || "").split("-");
+        if (parts.length !== 3) return isoDate;
+        var y = parseInt(parts[0], 10);
+        var mo = parseInt(parts[1], 10);
+        var d = parseInt(parts[2], 10);
+        var dateObj = new Date(y, mo - 1, d);
+        if (isNaN(dateObj.getTime())) return isoDate;
+        var wd = WEEKDAYS[dateObj.getDay()];
+        return parts[0] + "-" + parts[1] + "-" + parts[2] + " (" + wd + ")";
+      }
+
+      function formatHeaderToday() {
+        var now = new Date();
+        return (
+          now.getFullYear() +
+          "년 " +
+          (now.getMonth() + 1) +
+          "월 " +
+          now.getDate() +
+          "일 " +
+          WEEKDAYS[now.getDay()] +
+          "요일"
+        );
+      }
+
+      function generateId() {
+        return "note-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+      }
+
+      function createSvgIcon(pathMarkup, strokeWidth) {
+        var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", String(strokeWidth || 1.8));
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        svg.setAttribute("aria-hidden", "true");
+        svg.innerHTML = pathMarkup;
+        return svg;
+      }
+
+      /* Persistence */
+      function loadEntries() {
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          var parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed.filter(function (item) {
+            return (
+              item &&
+              typeof item.id === "string" &&
+              typeof item.date === "string" &&
+              typeof item.content === "string" &&
+              MOOD_BY_ID[item.mood]
+            );
+          });
+        } catch (err) {
+          storageAvailable = false;
+          return [];
+        }
+      }
+
+      function saveEntries() {
+        if (!storageAvailable) return;
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+        } catch (err) {
+          storageAvailable = false;
+          showNotice("브라우저 저장 공간에 접근할 수 없어 현재 창에서만 유지됩니다.");
+        }
+      }
+
+      function sortEntries() {
+        entries.sort(function (a, b) {
+          if (a.date !== b.date) {
+            return a.date < b.date ? 1 : -1;
+          }
+          var aMs = typeof a.savedAtMs === "number" ? a.savedAtMs : 0;
+          var bMs = typeof b.savedAtMs === "number" ? b.savedAtMs : 0;
+          if (aMs !== bMs) {
+            return bMs - aMs;
+          }
+          return String(b.savedAt || "").localeCompare(String(a.savedAt || ""));
+        });
+      }
+
+      /* Validation notice */
+      function showNotice(message) {
+        noticeTextEl.textContent = message;
+        noticeEl.classList.add("is-visible");
+      }
+
+      function clearNotice() {
+        noticeEl.classList.remove("is-visible");
+        noticeTextEl.textContent = "";
+        dateInputEl.classList.remove("has-error");
+        contentInputEl.classList.remove("has-error");
+      }
+
+      function updateCharCount() {
+        var len = contentInputEl.value.length;
+        charCountEl.textContent = len + " / " + MAX_CONTENT_LENGTH;
+      }
+
+      /* Render mood buttons */
+      function renderMoodButtons() {
+        moodGroupEl.innerHTML = "";
+        for (var i = 0; i < MOODS.length; i++) {
+          (function (mood) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "mood-btn";
+            btn.setAttribute("data-mood", mood.id);
+            btn.setAttribute("aria-pressed", selectedMood === mood.id ? "true" : "false");
+
+            btn.appendChild(createSvgIcon(mood.icon, 1.8));
+            var labelSpan = document.createElement("span");
+            labelSpan.textContent = mood.label;
+            btn.appendChild(labelSpan);
+
+            btn.addEventListener("click", function () {
+              selectedMood = selectedMood === mood.id ? "" : mood.id;
+              syncMoodButtonStates();
+              if (selectedMood && noticeEl.classList.contains("is-visible")) {
+                clearNotice();
+              }
+            });
+
+            moodGroupEl.appendChild(btn);
+          })(MOODS[i]);
+        }
+      }
+
+      function syncMoodButtonStates() {
+        var buttons = moodGroupEl.querySelectorAll(".mood-btn");
+        for (var i = 0; i < buttons.length; i++) {
+          var id = buttons[i].getAttribute("data-mood");
+          buttons[i].setAttribute("aria-pressed", id === selectedMood ? "true" : "false");
+        }
+      }
+
+      /* Render filter buttons with live counts */
+      function getCountsByMood() {
+        var counts = { all: entries.length };
+        for (var i = 0; i < MOODS.length; i++) {
+          counts[MOODS[i].id] = 0;
+        }
+        for (var j = 0; j < entries.length; j++) {
+          var moodId = entries[j].mood;
+          if (typeof counts[moodId] === "number") {
+            counts[moodId] += 1;
+          }
+        }
+        return counts;
+      }
+
+      function renderFilterBar() {
+        var counts = getCountsByMood();
+        filterBarEl.innerHTML = "";
+
+        var items = [{ id: "all", label: "전체" }].concat(
+          MOODS.map(function (mood) {
+            return { id: mood.id, label: mood.label };
+          })
+        );
+
+        for (var i = 0; i < items.length; i++) {
+          (function (item) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "filter-btn";
+            btn.setAttribute("aria-pressed", activeFilter === item.id ? "true" : "false");
+
+            var labelSpan = document.createElement("span");
+            labelSpan.textContent = item.label;
+            btn.appendChild(labelSpan);
+
+            var countSpan = document.createElement("span");
+            countSpan.className = "filter-count";
+            countSpan.textContent = String(counts[item.id] || 0);
+            btn.appendChild(countSpan);
+
+            btn.addEventListener("click", function () {
+              activeFilter = item.id;
+              renderFilterBar();
+              renderEntries();
+            });
+
+            filterBarEl.appendChild(btn);
+          })(items[i]);
+        }
+      }
+
+      /* Render entries list */
+      function renderEntries() {
+        var filtered = entries.filter(function (item) {
+          return activeFilter === "all" || item.mood === activeFilter;
+        });
+
+        if (activeFilter === "all") {
+          feedSummaryEl.textContent = "총 " + entries.length + "개의 기록";
+        } else {
+          var moodObj = MOOD_BY_ID[activeFilter];
+          feedSummaryEl.textContent =
+            (moodObj ? moodObj.label : "") + " " + filtered.length + "개 / 전체 " + entries.length + "개";
+        }
+
+        entriesListEl.innerHTML = "";
+
+        if (filtered.length === 0) {
+          emptyStateEl.hidden = false;
+          if (entries.length === 0) {
+            emptyTitleEl.textContent = "아직 남겨진 기록이 없어요";
+            emptyDescEl.textContent = "오늘의 기분을 고르고 첫 번째 하루 한 줄을 적어 보세요.";
+          } else {
+            var activeMoodObj = MOOD_BY_ID[activeFilter];
+            emptyTitleEl.textContent =
+              "'" + (activeMoodObj ? activeMoodObj.label : "") + "' 기록이 아직 없어요";
+            emptyDescEl.textContent = "다른 기분 필터를 누르거나 새로운 한 줄을 남겨 보세요.";
+          }
+          return;
+        }
+
+        emptyStateEl.hidden = true;
+
+        var fragment = document.createDocumentFragment();
+        for (var i = 0; i < filtered.length; i++) {
+          fragment.appendChild(buildEntryCard(filtered[i]));
+        }
+        entriesListEl.appendChild(fragment);
+      }
+
+      function buildEntryCard(entry) {
+        var mood = MOOD_BY_ID[entry.mood] || MOODS[2];
+
+        var li = document.createElement("li");
+        li.className = "entry-card";
+        li.setAttribute("data-id", entry.id);
+
+        /* Top row: unboxed metadata + delete button */
+        var topRow = document.createElement("div");
+        topRow.className = "entry-top";
+
+        var meta = document.createElement("div");
+        meta.className = "entry-meta";
+
+        var dateEl = document.createElement("span");
+        dateEl.className = "entry-date";
+        dateEl.textContent = formatDisplayDate(entry.date);
+        meta.appendChild(dateEl);
+
+        var sep = document.createElement("span");
+        sep.className = "meta-sep";
+        sep.setAttribute("aria-hidden", "true");
+        sep.textContent = "·";
+        meta.appendChild(sep);
+
+        var moodEl = document.createElement("span");
+        moodEl.className = "entry-mood";
+        moodEl.setAttribute("data-mood", mood.id);
+        moodEl.appendChild(createSvgIcon(mood.icon, 1.9));
+        var moodText = document.createElement("span");
+        moodText.textContent = mood.label;
+        moodEl.appendChild(moodText);
+        meta.appendChild(moodEl);
+
+        topRow.appendChild(meta);
+
+        var deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "delete-btn";
+        deleteBtn.setAttribute("aria-label", formatDisplayDate(entry.date) + " 기록 삭제");
+        deleteBtn.appendChild(
+          createSvgIcon(
+            '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>',
+            1.7
+          )
+        );
+        var deleteText = document.createElement("span");
+        deleteText.textContent = "삭제";
+        deleteBtn.appendChild(deleteText);
+
+        deleteBtn.addEventListener("click", function () {
+          handleDeleteEntry(entry.id, li);
+        });
+
+        topRow.appendChild(deleteBtn);
+        li.appendChild(topRow);
+
+        /* Content */
+        var contentEl = document.createElement("p");
+        contentEl.className = "entry-content";
+        contentEl.textContent = entry.content;
+        li.appendChild(contentEl);
+
+        /* Footer: optional author + saved time */
+        var footer = document.createElement("div");
+        footer.className = "entry-footer";
+
+        if (entry.author && entry.author.trim()) {
+          var authorEl = document.createElement("span");
+          authorEl.className = "entry-author";
+          authorEl.textContent = "작성자 " + entry.author.trim();
+          footer.appendChild(authorEl);
+
+          var fSep = document.createElement("span");
+          fSep.className = "meta-sep";
+          fSep.setAttribute("aria-hidden", "true");
+          fSep.textContent = "·";
+          footer.appendChild(fSep);
+        }
+
+        var savedEl = document.createElement("span");
+        savedEl.textContent = "저장 " + (entry.savedAt || "");
+        footer.appendChild(savedEl);
+
+        li.appendChild(footer);
+        return li;
+      }
+
+      /* Form submit */
+      function handleSubmit(event) {
+        event.preventDefault();
+        clearNotice();
+
+        var dateVal = dateInputEl.value.trim();
+        var authorVal = authorInputEl.value.trim();
+        var contentVal = contentInputEl.value.trim();
+
+        var missing = [];
+        if (!selectedMood) missing.push("오늘의 기분");
+        if (!dateVal) {
+          missing.push("날짜");
+          dateInputEl.classList.add("has-error");
+        }
+        if (!contentVal) {
+          missing.push("오늘 하루 한 줄");
+          contentInputEl.classList.add("has-error");
+        }
+
+        if (missing.length > 0) {
+          showNotice(missing.join(", ") + " 항목을 입력해 주세요.");
+          if (!selectedMood) {
+            var firstMoodBtn = moodGroupEl.querySelector(".mood-btn");
+            if (firstMoodBtn) firstMoodBtn.focus();
+          } else if (!dateVal) {
+            dateInputEl.focus();
+          } else {
+            contentInputEl.focus();
+          }
+          return;
+        }
+
+        var now = new Date();
+        var newEntry = {
+          id: generateId(),
+          date: dateVal,
+          mood: selectedMood,
+          author: authorVal,
+          content: contentVal,
+          savedAt: formatSavedTime(now),
+          savedAtMs: now.getTime()
+        };
+
+        entries.push(newEntry);
+        sortEntries();
+        saveEntries();
+
+        /* If current filter hides the newly added mood, switch to 'all' so user sees it right away */
+        if (activeFilter !== "all" && activeFilter !== newEntry.mood) {
+          activeFilter = "all";
+        }
+
+        selectedMood = "";
+        contentInputEl.value = "";
+        updateCharCount();
+        syncMoodButtonStates();
+        renderFilterBar();
+        renderEntries();
+
+        contentInputEl.focus();
+      }
+
+      /* Delete + Undo Toast */
+      function handleDeleteEntry(id, cardEl) {
+        var idx = -1;
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i].id === id) {
+            idx = i;
+            break;
+          }
+        }
+        if (idx === -1) return;
+
+        var removed = entries[idx];
+        lastDeleted = removed;
+
+        var commitRemoval = function () {
+          entries = entries.filter(function (item) {
+            return item.id !== id;
+          });
+          sortEntries();
+          saveEntries();
+          renderFilterBar();
+          renderEntries();
+          showUndoToast(removed);
+        };
+
+        if (cardEl && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          cardEl.classList.add("is-leaving");
+          window.setTimeout(commitRemoval, 160);
+        } else {
+          commitRemoval();
+        }
+      }
+
+      function clearUndoTimers() {
+        if (undoTimer) {
+          window.clearTimeout(undoTimer);
+          undoTimer = null;
+        }
+        if (toastProgressAnim) {
+          toastProgressAnim.cancel();
+          toastProgressAnim = null;
+        }
+      }
+
+      function startUndoCountdown(durationMs) {
+        clearUndoTimers();
+        undoRemainingMs = durationMs;
+        undoStartedAt = Date.now();
+        isToastPaused = false;
+
+        if (toastProgressEl.animate) {
+          var startScale = Math.max(0, Math.min(1, durationMs / UNDO_DURATION_MS));
+          toastProgressAnim = toastProgressEl.animate(
+            [
+              { transform: "scaleX(" + startScale + ")" },
+              { transform: "scaleX(0)" }
+            ],
+            {
+              duration: durationMs,
+              easing: "linear",
+              fill: "forwards"
+            }
+          );
+        }
+
+        undoTimer = window.setTimeout(function () {
+          hideUndoToast();
+        }, durationMs);
+      }
+
+      function pauseUndoCountdown() {
+        if (!lastDeleted || isToastPaused || !undoTimer) return;
+        isToastPaused = true;
+        var elapsed = Date.now() - undoStartedAt;
+        undoRemainingMs = Math.max(400, undoRemainingMs - elapsed);
+        window.clearTimeout(undoTimer);
+        undoTimer = null;
+        if (toastProgressAnim) {
+          toastProgressAnim.pause();
+        }
+      }
+
+      function resumeUndoCountdown() {
+        if (!lastDeleted || !isToastPaused) return;
+        isToastPaused = false;
+        undoStartedAt = Date.now();
+        if (toastProgressAnim) {
+          toastProgressAnim.play();
+        }
+        undoTimer = window.setTimeout(function () {
+          hideUndoToast();
+        }, undoRemainingMs);
+      }
+
+      function showUndoToast() {
+        clearUndoTimers();
+        toastMessageEl.textContent = "기록을 삭제했어요.";
+        undoToastEl.classList.add("is-visible");
+        startUndoCountdown(UNDO_DURATION_MS);
+      }
+
+      function hideUndoToast() {
+        clearUndoTimers();
+        undoToastEl.classList.remove("is-visible");
+        toastProgressEl.style.transform = "scaleX(1)";
+        lastDeleted = null;
+      }
+
+      function handleUndo() {
+        if (!lastDeleted) return;
+        var restored = lastDeleted;
+        hideUndoToast();
+
+        var exists = entries.some(function (item) {
+          return item.id === restored.id;
+        });
+        if (!exists) {
+          entries.push(restored);
+          sortEntries();
+          saveEntries();
+        }
+
+        if (activeFilter !== "all" && activeFilter !== restored.mood) {
+          activeFilter = "all";
+        }
+        renderFilterBar();
+        renderEntries();
+      }
+
+      /* Wire events & initialize */
+      function init() {
+        headerTodayEl.textContent = formatHeaderToday();
+        dateInputEl.value = getTodayLocalDate();
+        entries = loadEntries();
+        sortEntries();
+
+        renderMoodButtons();
+        renderFilterBar();
+        renderEntries();
+        updateCharCount();
+
+        formEl.addEventListener("submit", handleSubmit);
+
+        contentInputEl.addEventListener("input", function () {
+          updateCharCount();
+          if (contentInputEl.value.trim()) {
+            contentInputEl.classList.remove("has-error");
+            if (selectedMood && dateInputEl.value.trim()) {
+              clearNotice();
+            }
+          }
+        });
+
+        contentInputEl.addEventListener("keydown", function (event) {
+          if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+            event.preventDefault();
+            if (typeof formEl.requestSubmit === "function") {
+              formEl.requestSubmit();
+            } else {
+              handleSubmit(event);
+            }
+          }
+        });
+
+        dateInputEl.addEventListener("input", function () {
+          if (dateInputEl.value.trim()) {
+            dateInputEl.classList.remove("has-error");
+            if (selectedMood && contentInputEl.value.trim()) {
+              clearNotice();
+            }
+          }
+        });
+
+        undoBtnEl.addEventListener("click", handleUndo);
+        toastCloseBtnEl.addEventListener("click", hideUndoToast);
+        undoToastEl.addEventListener("mouseenter", pauseUndoCountdown);
+        undoToastEl.addEventListener("mouseleave", resumeUndoCountdown);
+        undoToastEl.addEventListener("focusin", pauseUndoCountdown);
+        undoToastEl.addEventListener("focusout", resumeUndoCountdown);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
